@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Record Matching & Email Enrichment — Interactive Demo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+  :root{
+    --ink:#0f172a; --accent:#1d4ed8; --soft:#eff6ff; --bg:#f1f5f9; --card:#fff; --rule:#e2e8f0; --mute:#64748b;
+    --green:#059669; --amber:#b45309; --red:#dc2626;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;color:#334155;background:radial-gradient(1200px 480px at 50% -120px,#e7eef7 0%,var(--bg) 60%);line-height:1.45;padding:24px 16px 60px;min-height:100vh}
+  .wrap{max-width:1080px;margin:0 auto}
+  header{text-align:center;margin-bottom:14px}
+  .kicker{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  h1{font-family:"Inter Tight";font-weight:800;font-size:clamp(20px,3.2vw,29px);color:var(--ink);letter-spacing:-.4px}
+  .sub{color:var(--mute);font-size:14px;margin-top:8px;max-width:720px;margin-left:auto;margin-right:auto}
+  .byline{font-size:12px;color:var(--mute);margin-top:8px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:12px 16px;margin:16px 0 14px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .run{border:none;background:var(--accent);color:#fff;font-family:"Inter Tight";font-weight:700;font-size:14px;padding:10px 18px;border-radius:10px;cursor:pointer;transition:.12s}
+  .run:hover{background:#1e40af}
+  .run:disabled{opacity:.5;cursor:not-allowed}
+  .thresh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+  .thresh label{font-weight:600}
+  .thresh input{vertical-align:middle}
+  .stages{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+  .stage{font-size:11.5px;font-weight:600;background:#e2e8f0;color:#64748b;border-radius:8px;padding:6px 12px;transition:.3s}
+  .stage.on{background:var(--ink);color:#fff}
+  .stage.done{background:var(--accent);color:#fff}
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);margin-bottom:14px}
+  .card h2{font-family:"Inter Tight";font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink);margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{background:var(--ink);color:#fff;padding:8px 10px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+  td{padding:8px 10px;border-top:1px solid var(--rule);vertical-align:top}
+  tr.row{opacity:0;transform:translateY(6px);transition:.4s}
+  tr.row.show{opacity:1;transform:none}
+  .mono{font-family:"JetBrains Mono",monospace;font-size:11.5px}
+  .bar{display:inline-block;height:7px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}
+  .pill{display:inline-block;font-size:10px;font-weight:800;border-radius:6px;padding:2px 8px;text-transform:uppercase;letter-spacing:.4px}
+  .pill.hi{background:#dcfce7;color:var(--green)}
+  .pill.md{background:#fef3c7;color:var(--amber)}
+  .pill.lo{background:#fee2e2;color:var(--red)}
+  .flag{font-size:11.5px;color:var(--mute)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:10px}
+  .legend b{color:var(--ink)}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px;text-align:center}
+  .stat .n{font-family:"Inter Tight";font-weight:800;font-size:22px}
+  .stat .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute);margin-top:2px}
+  .stat.hi .n{color:var(--green)} .stat.md .n{color:var(--amber)} .stat.lo .n{color:var(--red)}
+  .note{font-size:11.5px;color:var(--mute);margin-top:8px}
+  .raw{font-family:"JetBrains Mono",monospace;font-size:11px;color:#475569}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Data matching · enrichment · confidence routing</div>
+    <h1>Incomplete records → matched, enriched, and <span style="color:var(--accent)">safely flagged</span></h1>
+    <p class="sub">A working prototype of how I'd turn your individual + company records into usable contact data: normalize, match, find the email, score confidence, and never silently guess. Click <b>Run matching</b>.</p>
+    <p class="byline">Built by Ainoa Figueroa Vidal · sample data, illustrative · same engine I run in production (Pulse, tv-claw)</p>
+  </header>
+
+  <div class="toolbar">
+    <button class="run" id="runBtn">▶ Run matching</button>
+    <div class="thresh">
+      <label>HIGH ≥ <span id="hiVal">0.90</span></label>
+      <input type="range" id="hi" min="70" max="99" value="90">
+      <label>MEDIUM ≥ <span id="mdVal">0.65</span></label>
+      <input type="range" id="md" min="40" max="89" value="65">
+    </div>
+  </div>
+
+  <div class="stages" id="stages">
+    <div class="stage" data-s="0">1 · Normalize</div>
+    <div class="stage" data-s="1">2 · Block</div>
+    <div class="stage" data-s="2">3 · Match</div>
+    <div class="stage" data-s="3">4 · Disambiguate (LLM)</div>
+    <div class="stage" data-s="4">5 · Enrich email</div>
+    <div class="stage" data-s="5">6 · Route</div>
+  </div>
+
+  <div class="summary" id="summary" style="display:none">
+    <div class="stat hi"><div class="n" id="cHi">0</div><div class="l">High → auto</div></div>
+    <div class="stat md"><div class="n" id="cMd">0</div><div class="l">Medium → review</div></div>
+    <div class="stat lo"><div class="n" id="cLo">0</div><div class="l">Low → flagged</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Output spreadsheet (what you receive)</h2>
+    <table>
+      <thead>
+        <tr><th>Input record</th><th>Matched to</th><th>Match</th><th>Email</th><th>Email</th><th>Bucket</th><th>Flag / reason</th></tr>
+      </thead>
+      <tbody id="out"></tbody>
+    </table>
+    <div class="legend">
+      <span><b>Match</b> = is this the right person/company?</span>
+      <span><b>Email</b> = scored separately — strong match + weak email still gets flagged.</span>
+    </div>
+    <p class="note">Thresholds are configurable (sliders above) — move them and re-run to see records re-route. Every decision carries a reason, so the process is explainable and yours to tune.</p>
+  </div>
+</div>
+
+<script>
+const records = [
+  { raw:"J. Smith, 12 High St, EC1", match:"James Smith · 12 High Street, London EC1A", m:0.97, email:"j.smith@acme.co.uk", e:0.94, reason:"" },
+  { raw:"Acme Holdings, Manchester", match:"Acme Holdings Ltd · M1 (t/a Acme Group)", m:0.82, email:"info@acmegroup.com", e:0.61, reason:"Trading-name variant — confirm entity" },
+  { raw:"R. Patel, 5 Mill Rd", match:"2 candidates · Mill Rd / Mill Road", m:0.58, email:"—", e:0, reason:"Ambiguous address — review queue" },
+  { raw:"Bright Ltd, Leeds", match:"Bright Limited · LS1", m:0.91, email:"(none found)", e:0.0, reason:"Good company match, no email — manual lookup" },
+  { raw:"M O'Brien, 8 Quay Street", match:"Mary O'Brien · 8 Quay St, Galway", m:0.95, email:"m.obrien@lawfirm.ie", e:0.88, reason:"" },
+  { raw:"Stonebridge, no postcode", match:"Stonebridge Partners (3 possible)", m:0.49, email:"—", e:0, reason:"No postcode — too many candidates" }
+];
+
+const hi = document.getElementById('hi'), md = document.getElementById('md');
+const hiVal = document.getElementById('hiVal'), mdVal = document.getElementById('mdVal');
+hi.oninput = ()=>{ hiVal.textContent=(hi.value/100).toFixed(2); };
+md.oninput = ()=>{ mdVal.textContent=(md.value/100).toFixed(2); };
+
+function bucket(m,e){
+  const H=hi.value/100, M=md.value/100;
+  const score = e>0 ? Math.min(m, (m*0.6 + e*0.4) + (e>0.8?0.05:0)) : m;
+  // email-aware: strong match but weak/no email caps at MEDIUM
+  if(m>=H && e>=0.8) return 'hi';
+  if(m>=M) return 'md';
+  return 'lo';
+}
+const labels = {hi:'HIGH',md:'MEDIUM',lo:'LOW'};
+
+function barWidth(v){ return Math.round(v*46); }
+
+async function run(){
+  const btn=document.getElementById('runBtn'); btn.disabled=true;
+  document.querySelectorAll('.stage').forEach(s=>s.className='stage');
+  document.getElementById('out').innerHTML='';
+  document.getElementById('summary').style.display='none';
+
+  const stages=document.querySelectorAll('.stage');
+  for(let i=0;i<stages.length;i++){
+    stages[i].classList.add('on');
+    await new Promise(r=>setTimeout(r,420));
+    stages[i].classList.remove('on'); stages[i].classList.add('done');
+  }
+
+  const out=document.getElementById('out');
+  let cHi=0,cMd=0,cLo=0;
+  for(const rec of records){
+    const b=bucket(rec.m,rec.e);
+    if(b==='hi')cHi++; else if(b==='md')cMd++; else cLo++;
+    const tr=document.createElement('tr'); tr.className='row';
+    const mPct=(rec.m).toFixed(2), ePct=rec.e>0?(rec.e).toFixed(2):'—';
+    tr.innerHTML=`
+      <td class="raw">${rec.raw}</td>
+      <td>${rec.match}</td>
+      <td><span class="bar" style="width:${barWidth(rec.m)}px"></span><span class="mono">${mPct}</span></td>
+      <td class="mono">${rec.email}</td>
+      <td class="mono">${ePct}</td>
+      <td><span class="pill ${b}">${labels[b]}</span></td>
+      <td class="flag">${rec.reason||'—'}</td>`;
+    out.appendChild(tr);
+    await new Promise(r=>setTimeout(r,160));
+    tr.classList.add('show');
+  }
+  document.getElementById('cHi').textContent=cHi;
+  document.getElementById('cMd').textContent=cMd;
+  document.getElementById('cLo').textContent=cLo;
+  document.getElementById('summary').style.display='grid';
+  btn.disabled=false;
+}
+document.getElementById('runBtn').onclick=run;
+</script>
+</body>
+</html>
